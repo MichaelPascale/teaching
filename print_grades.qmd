@@ -1,0 +1,66 @@
+---
+title-block-style: none
+format:
+  pdf:
+    output-file: "quiz1_scores_to_print"
+    geometry:
+      - top=10mm
+      - left=10mm
+    fontsize: 10pt
+    include-in-header: 
+      text: '\pagenumbering{gobble}'
+---
+
+```{r}
+#| output: asis
+#| echo: false
+#| message: false
+#| warning: false
+
+# This Quarto file generates a PDF which can be reprinted onto completed paper
+# quizzes such that grades can be provided directly on the paper quiz.
+# Michael Pascale, Fall 2024
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(stringr)
+})
+
+# Load scores from Gradescope CSV
+data <- read.csv('Quiz_1_scores.csv') |>
+  rename_with(
+    .cols=starts_with('X'),
+    \(x) paste0('Q', str_extract(x, '\\d+'))
+  ) |>
+  select(SID, Total.Score, starts_with('Q')) |>
+  tibble()
+
+# Load class roster and join grades to student information
+class <- read.csv('roster.csv') |> tibble() |> distinct()
+data <- left_join(data, class, by='SID') |> filter(!is.na(Total.Score))
+
+# Name the correct answers for each MCQ
+answers <- str_split_1('CBABDCBB', '')
+names(answers) <- paste0('Q', 1:10)
+
+# write.csv(data, 'quiz1_graded.csv')
+
+# For each student, write a page with their grade and a list of the
+# questions answered incorrectly in the top corner.
+for (i in seq_len(nrow(data))) {
+  
+  with(data[i, ], {
+    cat(str_glue('{Section} {SID} {Total.Score}/10'))
+
+    if (Total.Score < 10) {
+      incorrect <- names(data)[which(data[i,] == 0)]
+      incorrect <- paste0(incorrect, '(', answers[incorrect], ')', collapse=', ')
+      cat(str_glue('\\qquad Incorrect: {incorrect}'))
+    }  
+
+  })
+
+  if (i < nrow(data))
+    cat('\n\\newpage\n')
+}
+```
